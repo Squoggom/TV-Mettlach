@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Läufersystem 5:1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17495f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Läufer 5:1">
+<style>
+@font-face{font-family:"Jersey 10";src:url(jersey.woff2);font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(a4.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(a7.woff2);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--bg:#17495f;--up:#2a647d;--ink:#fff;--y:#ffd23f;--k:#1a1a2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",Arial,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:14px 32px}
+h1{font:400 clamp(38px,7vw,56px)/1 "Jersey 10",Arial,sans-serif;margin:0;color:var(--y)}
+h2{font:400 34px/1.05 "Jersey 10",Arial,sans-serif;margin:0 0 4px}
+button{font:700 16px/1.1 "Atkinson Hyperlegible",Arial,sans-serif;color:#fff;background:var(--up);border:0;min-height:44px;padding:0 6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:var(--k)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.r{display:grid;gap:4px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.l{font-size:15px;margin:0 0 5px}
+canvas{display:block;width:100%;aspect-ratio:11/14.1}
+#t{min-height:7.6em;padding-bottom:12px}#t p{margin:0}#me{color:var(--y);font-weight:700}
+#steps button{min-height:44px;padding:0;font-size:15px}
+#ctl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:4px;margin-top:4px}
+.g{display:grid;gap:14px;align-content:start}
+details{max-width:65ch}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+details ul{margin:0;padding-left:1.2em}
+@media(min-width:680px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.stage{grid-row:1/9;grid-column:1;position:sticky;top:12px}.stage canvas{width:min(100%,calc((100vh - 24px)*.78));margin:auto}}
+#inst{background:var(--up);padding:12px 14px;display:grid;gap:10px}#inst p{margin:0}#inst[hidden],#inst [hidden]{display:none}
+#inst button{background:var(--y);color:var(--k)}#inst #no{background:none;color:#fff}
+@media(min-width:680px){#inst{grid-column:2}}
+</style></head><body><main>
+<h1>Das 5:1-Läufersystem</h1>
+<div class="g"><div class="r" id="modes" role="group" aria-label="Situation"></div>
+<div><p class="l" id="zl">Zuspieler steht auf Position</p><div class="r" id="zs" role="group" aria-labelledby="zl"></div></div>
+<div><p class="l" id="fl">Meine Rolle verfolgen</p><div class="r" id="fs" role="group" aria-labelledby="fl"></div></div></div>
+<div class="stage"><canvas id="c" role="img" aria-label="Spielfeld mit Laufwegen, Beschreibung im Text daneben"></canvas></div>
+<div><div id="t" aria-live="polite"><h2 id="k"></h2><p id="x"></p><p id="me"></p></div>
+<div class="r" id="steps" role="group" aria-label="Schritte"></div>
+<div id="ctl"><button id="bk">Zurück</button><button id="pl">Pause</button><button id="nx">Weiter</button></div></div>
+<details><summary>Abkürzungen und Regeln</summary><ul>
+<li>Z Zuspieler, D Diagonal, A1 und A2 Außen, M1 und M2 Mittelblocker, L Libero.</li>
+<li>Die kleine Zahl am Spieler ist seine Rotationsposition, die große Zahl am Boden die Position im Spiel.</li>
+<li>Bei Annahme muss die Rotationsfolge stimmen, bis der Gegner den Ball schlägt. Schwarze Linien: links und rechts. Weiße Linien: vorne und hinten.</li>
+<li>Seit den internationalen Regeln 2025–2028 darf sich die aufschlagende Mannschaft frei aufstellen. Hier wird trotzdem erst nach dem Schlag getauscht. Das passt auch zu Hobbyligen, die noch nach der alten Regel spielen.</li>
+<li>Z, D und A dürfen als Hinterspieler nur mit Absprung hinter der 3-m-Linie angreifen, wenn der Ball über Netzhöhe ist.</li></ul></details>
+<section id="inst" hidden aria-label="App installieren"><p id="how"></p><button id="yes" hidden>Installieren</button><button id="no">Ausblenden</button></section>
+</main>
+<script src="engine.js"></script><script>{
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const M={rec:'Annahme',srv:'Aufschlag',def:'Abwehr',rot:'Rotation'};
+let m='rec',z=1,F=null,i=0,t=0,S,play=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+try{F=localStorage.getItem('rolle')||null}catch(e){}
+const btn=(box,arr,cur,fn)=>{$(box).replaceChildren(...arr.map(([v,l,a])=>{const b=document.createElement('button');b.textContent=l;if(a)b.setAttribute('aria-label',a);b.setAttribute('aria-pressed',v===cur);b.onclick=()=>fn(v);return b}))};
+const load=()=>{S=VB.build(m,z);if(m=='rot')S=[S[0],...VB.build('lib',z),...VB.build('ov',z),...S.slice(1)];i=0;t=0;ui()};
+const NM={4:'vorne links',3:'vorne Mitte',2:'vorne rechts',5:'hinten auf der 5',6:'hinten lang auf der 6',1:'hinten auf der 1'};
+function you(){if(!F||m=='rot')return'';const md=m=='srv'?'srv':'rec',f=o=>Object.keys(o).find(p=>o[p]==F),a=f(VB.lineup(z,md)),b=f(VB.base(z,md));
+ if(!a)return F=='L'?'L ist gerade draußen.':F+' ist gerade draußen, L spielt hinten.';
+ return m=='def'?`${F}: Du verteidigst ${NM[b]}.`:`${F}: Du startest auf Position ${a} und spielst dann ${NM[b]}.`}
+function ui(){btn('modes',Object.entries(M),m,v=>{m=v;load()});btn('zs',[1,6,5,4,3,2].map(v=>[v,v,'Läufer '+v]),z,v=>{z=v;load()});
+ btn('fs',[[null,'Alle'],...['Z','D','A1','A2','M1','M2','L'].map(v=>[v,v,VB.NAME[v]])],F,v=>{F=v;try{v?localStorage.setItem('rolle',v):localStorage.removeItem('rolle')}catch(e){}ui()});step()}
+function step(){const s=S[i];$('k').textContent=s.k;$('x').textContent=s.txt;$('me').textContent=you();
+ btn('steps',S.map((q,n)=>[n,n+1,'Schritt '+(n+1)+': '+q.k]),i,n=>{i=n;t=0;step()});
+ $('pl').textContent=play?'Pause':i==S.length-1&&t>=s.dur?'Nochmal':'Abspielen';paint()}
+function paint(){const w=Math.round(c.clientWidth*Math.min(3,devicePixelRatio||1));if(!w)return;const h=Math.round(w*14.1/11);if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+ g.fillStyle='#17495f';g.fillRect(0,0,w,h);const P=VB.at(S[i],t).p;VB.draw(g,w,S[i],t,{focus:F&&P[F]?.al>0?F:null})}
+function go(n){i=Math.max(0,Math.min(S.length-1,n));t=0;step()}
+const toggle=()=>{if(!play&&t>=S[i].dur){if(i==S.length-1)i=0;t=0}play=!play;step()};
+$('pl').onclick=toggle;$('bk').onclick=()=>go(t>.8?i:i-1);$('nx').onclick=()=>go(i+1);
+addEventListener('keydown',e=>{if(e.key=='ArrowRight')go(i+1);else if(e.key=='ArrowLeft')go(i-1);else if(e.key==' '&&e.target.tagName!='BUTTON'&&e.target.tagName!='SUMMARY'){e.preventDefault();toggle()}});
+function tick(n){const d=Math.min(.1,(n-last)/1e3);last=n;if(play){t+=d;if(t>=S[i].dur+.6){if(i<S.length-1){i++;t=0;step()}else{t=S[i].dur;play=false;step()}}paint()}requestAnimationFrame(tick)}
+const ro=new ResizeObserver(paint);load();ro.observe(c);
+document.fonts?.load('20px "Jersey 10"').then(paint,()=>{});document.fonts?.load('700 20px "Atkinson Hyperlegible"').then(paint,()=>{});
+requestAnimationFrame(tick)}</script><script>{
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const q=i=>document.getElementById(i),da=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
+let weg=false,ev=null;try{weg=localStorage.getItem('hinweis')=='weg'}catch(e){}
+const zeig=t=>{if(da||weg)return;q('how').textContent=t;q('inst').hidden=false};
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
+if(ios)zeig('Als App speichern: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.');
+else if(/Android/.test(navigator.userAgent))zeig('Als App speichern: In Chrome das Menü mit den drei Punkten öffnen, dann „Zum Startbildschirm hinzufügen“.');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;q('yes').hidden=false;zeig('Als App auf deinem Gerät speichern. Läuft dann auch ohne Internet.')});
+addEventListener('appinstalled',()=>{q('inst').hidden=true});
+q('yes').onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;q('inst').hidden=true};
+q('no').onclick=()=>{q('inst').hidden=true;try{localStorage.setItem('hinweis','weg')}catch(e){}};
+}</script></body></html>
